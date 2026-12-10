@@ -1,0 +1,24 @@
+# Kunci rahasia — jangan pernah di-upload ke GitHub
+# (termasuk salah nama seperti secrets.toml.toml atau secrets.toml.txt dari Windows)
+.streamlit/secrets*
+!.streamlit/secrets.toml.example
+*.env
+.env*
+
+# Media buku (±89 MB) — disimpan di Supabase Storage
+assets/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Pengaturan lokal editor/asisten
+.claude/
+
+# Sistem
+.DS_Store
+Thumbs.db
+desktop.ini
