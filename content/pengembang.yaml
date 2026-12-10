@@ -1,8 +1,16 @@
-# Profil pengembang Lughaverse Academy — halaman login
+# Profil Pengembang Lughaverse Academy
+# Kosongkan nama untuk menyembunyikan kartu profil
+
 nama: "Muhammad Hasan Fu’ady"
-peran: "Pengembang Lughaverse Academy"
-profil: "Mahasiswa Pendidikan Bahasa Arab UIN Sunan Kalijaga Yogyakarta. Pengembang Lughaverse Academy, platform pembelajaran bahasa Arab interaktif berbasis gamifikasi yang mengintegrasikan empat maharah lughawiyyah."
-# Letakkan foto ini dalam folder lughaverse/img
+
+peran: "Founder & Developer Lughaverse Academy"
+
+profil: "Mahasiswa Pendidikan Bahasa Arab UIN Sunan Kalijaga Yogyakarta sekaligus pengembang Lughaverse Academy, platform pembelajaran bahasa Arab interaktif berbasis gamifikasi. Ingin bergabung sebagai guru? Hubungi pengembang melalui WhatsApp di bawah untuk pendaftaran dan aktivasi akun guru."
+
+# Foto profil di folder lughaverse/img
 foto: "profil_pengembang_lughaverse.webp"
+
+# Kontak resmi pengembang
 whatsapp: "6285641774261"
+
 instagram: "ahsanu_fuad"
