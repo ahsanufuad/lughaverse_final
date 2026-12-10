@@ -1,12 +1,8 @@
-# Profil pengembang yang tampil di halaman masuk.
-# Kosongkan "nama" untuk menyembunyikan kartu profil. Kolom lain yang kosong tidak ditampilkan.
-
-nama: ""
+# Profil pengembang Lughaverse Academy — halaman login
+nama: "Muhammad Hasan Fu’ady"
 peran: "Pengembang Lughaverse Academy"
-profil: ""
-# Nama file foto di folder lughaverse/img (jpg, png, atau webp; disarankan persegi).
-foto: ""
-# Nomor WhatsApp: boleh 08xx atau 628xx; spasi dan tanda "-" diabaikan.
-whatsapp: ""
-# Nama akun Instagram tanpa "@" (boleh juga dengan "@").
-instagram: ""
+profil: "Mahasiswa Pendidikan Bahasa Arab UIN Sunan Kalijaga Yogyakarta. Pengembang Lughaverse Academy, platform pembelajaran bahasa Arab interaktif berbasis gamifikasi yang mengintegrasikan empat maharah lughawiyyah."
+# Letakkan foto ini dalam folder lughaverse/img
+foto: "profil_pengembang_lughaverse.webp"
+whatsapp: "6285641774261"
+instagram: "ahsanu_fuad"
