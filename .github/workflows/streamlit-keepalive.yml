@@ -1,0 +1,133 @@
+# Lughaverse Academy - safe, public browser availability check.
+# Only visits the public landing/login page. Does not fill forms, login or write to DB.
+# Scheduled browser visits may reduce inactivity, but DO NOT guarantee 24/7 uptime.
+name: Streamlit Keep-Alive (browser test)
+
+on:
+  schedule:
+    # 02.41 / 08.41 / 14.41 / 20.41 WIB (= 19.41 / 01.41 / 07.41 / 13.41 UTC)
+    # Active ONLY on default branch, after a separate approved merge.
+    - cron: '41 1,7,13,19 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - setup/streamlit-keepalive-20261212
+    paths:
+      - .github/workflows/streamlit-keepalive.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lughaverse-streamlit-browser-check
+  cancel-in-progress: false
+
+jobs:
+  browser-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Siapkan Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Pasang Chromium dan Playwright
+        run: |
+          python -m pip install 'playwright>=1.55,<2'
+          python -m playwright install --with-deps chromium
+      - name: Verifikasi teks halaman login Lughaverse melalui browser
+        shell: bash
+        run: |
+          python - <<'PY_BROWSER'
+          import sys
+          import time
+          from urllib.parse import urlsplit
+          from playwright.sync_api import sync_playwright, Error as PlaywrightError
+
+          APP_URL = 'https://lughaverse-final.streamlit.app/'
+          SCREENSHOT = 'streamlit-browser-diagnostic.png'
+          REQUIRED = (
+              'masuk atau buat akun untuk mulai belajar',
+              'daftar sebagai siswa',
+              'kata sandi',
+          )
+
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(headless=True)
+              context = browser.new_context(
+                  locale='id-ID', viewport={'width': 1280, 'height': 800}
+              )
+              page = context.new_page()
+              websocket_paths = []
+              page_errors = []
+              page.on('websocket', lambda ws: websocket_paths.append(urlsplit(ws.url).path))
+              page.on('pageerror', lambda exc: page_errors.append(type(exc).__name__))
+
+              try:
+                  response = page.goto(APP_URL, wait_until='domcontentloaded', timeout=60000)
+                  print(f'INFO: HTTP awal {response.status if response else "tidak tersedia"}.', flush=True)
+
+                  # UI login terlihat pada screenshot sebelumnya, tetapi locator
+                  # get_by_role(button, name='Masuk') pernah timeout. Jangan jadikan
+                  # role/tombol itu satu-satunya dasar keputusan PASS/FAIL.
+                  found = False
+                  max_chars = 0
+                  deadline = time.monotonic() + 150
+                  while time.monotonic() < deadline:
+                      # Streamlit bisa merender UI pada frame utama atau frame anak.
+                      for frame in page.frames:
+                          try:
+                              body = frame.locator('body').inner_text(timeout=2000).casefold()
+                          except PlaywrightError:
+                              continue
+                          max_chars = max(max_chars, len(body))
+                          if all(phrase in body for phrase in REQUIRED):
+                              found = True
+                              break
+                      if found:
+                          break
+                      page.wait_for_timeout(3000)
+
+                  if not found:
+                      url = urlsplit(page.url)
+                      print(
+                          'FAIL: Teks login Lughaverse tidak terdeteksi; '
+                          f'host={url.hostname or "-"}; path={url.path or "/"}; '
+                          f'max_visible_chars={max_chars}; ws={len(websocket_paths)}; '
+                          f'js_errors={len(page_errors)}.',
+                          flush=True,
+                      )
+                      raise RuntimeError('Tampilan login belum terverifikasi.')
+
+                  # Biarkan sesi browser berlangsung sebentar, seperti kunjungan normal.
+                  page.wait_for_timeout(12000)
+                  page.screenshot(path=SCREENSHOT, full_page=True, timeout=15000)
+                  stream_ws = [p for p in websocket_paths if p.endswith('/_stcore/stream')]
+                  print('PASS: Chromium merender teks login Lughaverse (3 penanda cocok).', flush=True)
+                  print(
+                      f'INFO: WebSocket teramati {len(websocket_paths)}; '
+                      f'Streamlit stream {len(stream_ws)}.', flush=True,
+                  )
+                  print('Tidak mengisi formulir, login, atau mengubah data.', flush=True)
+                  print('Batasan: kunjungan browser yang sukses bukan jaminan anti-sleep 24/7.', flush=True)
+
+              except (PlaywrightError, RuntimeError) as exc:
+                  print(f'INFO: jenis kendala {type(exc).__name__}.', flush=True)
+                  try:
+                      page.screenshot(path=SCREENSHOT, full_page=True, timeout=15000)
+                      print('INFO: Screenshot diagnostik tersimpan.', flush=True)
+                  except PlaywrightError:
+                      print('INFO: Screenshot tidak dapat diambil.', flush=True)
+                  sys.exit(1)
+              finally:
+                  context.close()
+                  browser.close()
+          PY_BROWSER
+      - name: Simpan bukti browser (berhasil atau gagal)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streamlit-browser-diagnostic
+          path: streamlit-browser-diagnostic.png
+          if-no-files-found: warn
+          retention-days: 2
