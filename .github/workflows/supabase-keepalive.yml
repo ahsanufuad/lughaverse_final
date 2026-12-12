@@ -1,0 +1,99 @@
+# Lughaverse Academy: GET/SELECT saja. Tidak mengubah database atau aplikasi.
+# Simpan dua repository secrets: SUPABASE_URL, SUPABASE_KEEPALIVE_KEY.
+# Kunci: anon (legacy JWT) ATAU publishable (sb_publishable_...), BUKAN service_role.
+name: Supabase Keep-Alive (read-only)
+
+on:
+  schedule:
+    # 07.23 dan 19.23 WIB = 00.23 dan 12.23 UTC
+    # Jadwal ini baru berjalan ketika file ada di DEFAULT BRANCH (main).
+    - cron: '23 0,12 * * *'
+  workflow_dispatch:
+  # Satu kali smoke test pada branch khusus, tanpa merge ke main.
+  push:
+    branches:
+      - setup/supabase-keepalive-20261212
+    paths:
+      - .github/workflows/supabase-keepalive.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lughaverse-supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_KEEPALIVE_KEY: ${{ secrets.SUPABASE_KEEPALIVE_KEY }}
+    steps:
+      - name: Baca ringan tabel profiles (anon + RLS)
+        shell: bash
+        run: |
+          python - <<'PY_KEEPALIVE'
+          import json
+          import os
+          import re
+          import sys
+          import time
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+
+          base = os.environ.get('SUPABASE_URL', '').strip().rstrip('/')
+          key = os.environ.get('SUPABASE_KEEPALIVE_KEY', '').strip()
+          if not base or not key:
+              sys.exit('FAIL: Isi repository secrets SUPABASE_URL dan SUPABASE_KEEPALIVE_KEY.')
+
+          parts = urllib.parse.urlsplit(base)
+          valid_host = bool(re.fullmatch(r'[a-z0-9-]+\.supabase\.co', parts.hostname or ''))
+          if (parts.scheme != 'https' or not valid_host or parts.path or
+                  parts.query or parts.fragment or parts.username or parts.password or
+                  parts.port not in (None, 443)):
+              sys.exit('FAIL: SUPABASE_URL harus berupa https://<project-ref>.supabase.co tanpa path.')
+          if key.startswith('sb_secret_'):
+              sys.exit('FAIL: Gunakan anon/publishable key, bukan secret key.')
+
+          # profiles sudah ada pada supabase/schema.sql. Peraturan RLS hanya
+          # memperbolehkan SELECT untuk authenticated; anon menerima [] (nol baris).
+          url = base + '/rest/v1/profiles?select=id&limit=1'
+          request = urllib.request.Request(
+              url, method='GET',
+              headers={'apikey': key, 'Accept': 'application/json',
+                       'User-Agent': 'Lughaverse-ReadOnly-Keepalive/1.0'},
+          )
+          # Jangan pernah kirim API key melalui redirect ke host lain.
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          opener = urllib.request.build_opener(NoRedirect)
+
+          for attempt in range(2):
+              try:
+                  with opener.open(request, timeout=20) as response:
+                      status = response.status
+                      body = response.read(4096)
+                  if status != 200:
+                      sys.exit(f'FAIL: Supabase mengembalikan HTTP {status}.')
+                  try:
+                      data = json.loads(body)
+                  except (ValueError, UnicodeDecodeError):
+                      sys.exit('FAIL: respons Supabase bukan JSON yang valid.')
+                  if data != []:
+                      sys.exit('FAIL: pembacaan anonim tidak kosong. Periksa RLS tabel profiles.')
+                  print('PASS: HTTP 200; SELECT profiles berhasil; RLS mengembalikan [].')
+                  print('Permintaan hanya GET; tidak ada penulisan atau data siswa di log.')
+                  break
+              except urllib.error.HTTPError as exc:
+                  sys.exit(f'FAIL: Supabase HTTP {exc.code}; periksa URL, key, RLS, atau status proyek.')
+              except (urllib.error.URLError, TimeoutError, OSError):
+                  if attempt == 0:
+                      print('Koneksi sementara gagal; mencoba sekali lagi...')
+                      time.sleep(3)
+                  else:
+                      sys.exit('FAIL: koneksi Supabase gagal dua kali.')
+          PY_KEEPALIVE
