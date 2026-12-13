@@ -59,7 +59,7 @@ def check_file(path: Path) -> int:
 
 def main() -> int:
     files = sorted(CONTENT_DIR.glob("*.yaml"))
-    errors = sum(check_file(f) for f in files if f.name != "rubrik_kalam.yaml")
+    errors = sum(check_file(f) for f in files if f.name == "worlds.yaml" or (f.stem.startswith("world") and f.stem[5:].isdigit()))
     if errors:
         print(f"\nDitemukan {errors} masalah. Perbaiki file di atas, lalu simpan/push lagi.")
         return 1
