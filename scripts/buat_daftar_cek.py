@@ -150,8 +150,6 @@ def main() -> None:
         "",
         "## D. Catatan khusus",
         "",
-        "- [ ] **World 06, kosakata:** buku menulis أَغْسِلُ فِي الْحَمَّامِ; aplikasi memakai "
-        "أَغْتَسِلُ فِي الْحَمَّامِ (mandi). Tentukan mana yang dipakai.",
         "- [ ] **World 06, bilangan:** kunci soal bilangan–ma'dud disusun dengan kaidah 'adad "
         "(bukan dari kunci buku). Periksa sekilas.",
         "- [ ] **Kalām (semua World):** periksa perintah, konteks untuk AI, dan kosakata target. "
