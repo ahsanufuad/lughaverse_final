@@ -34,14 +34,17 @@ def test_world04_yaqut_q5_question_matches_choices():
     assert all(choice.startswith(("رَأَى ", "تَعَلَّمَ ")) for choice in q["pilihan"])
 
 
-def test_world06_mandi_vocab_unchanged_and_checklist_corrected():
+def test_world06_mandi_vocab_unchanged_without_obsolete_note():
     world = load_world(6)
     words = [x["ar"] for material in world["materi"] if material.get("jenis") == "mufradat"
              for x in material["kata"]]
     assert "أَغْتَسِلُ فِي الْحَمَّامِ" in words
     checklist = (ROOT / "docs" / "daftar-cek-guru.md").read_text(encoding="utf-8")
-    assert "lapisan teks PDF buku Kemenag 2025" in checklist
-    assert "buku menulis أَغْسِلُ" not in checklist
+    source = (ROOT / "content" / "world06.yaml").read_text(encoding="utf-8")
+    generator = (ROOT / "scripts" / "buat_daftar_cek.py").read_text(encoding="utf-8")
+    assert "World 06, kosakata:" not in checklist
+    assert "World 06, kosakata:" not in generator
+    assert 'Kosakata "أَغْتَسِلُ فِي الْحَمَّامِ"' not in source
 
 
 def test_daftar_cek_reflects_both_revisions():

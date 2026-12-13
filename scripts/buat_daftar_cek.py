@@ -150,8 +150,6 @@ def main() -> None:
         "",
         "## D. Catatan khusus",
         "",
-        "- [ ] **World 06, kosakata:** lapisan teks PDF buku Kemenag 2025 menulis "
-        "أَغْتَسِلُ فِي الْحَمَّامِ (mandi), sama seperti aplikasi. Konfirmasi kepada ahli materi bila cetakan berbeda.",
         "- [ ] **World 06, bilangan:** kunci soal bilangan–ma'dud disusun dengan kaidah 'adad "
         "(bukan dari kunci buku). Periksa sekilas.",
         "- [ ] **Kalām (semua World):** periksa perintah, konteks untuk AI, dan kosakata target. "

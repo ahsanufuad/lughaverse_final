@@ -463,7 +463,6 @@ Semua teks Arab disalin dari gambar halaman buku. Bandingkan dengan buku pada ha
 
 ## D. Catatan khusus
 
-- [ ] **World 06, kosakata:** lapisan teks PDF buku Kemenag 2025 menulis أَغْتَسِلُ فِي الْحَمَّامِ (mandi), sama seperti aplikasi. Konfirmasi kepada ahli materi bila cetakan berbeda.
 - [ ] **World 06, bilangan:** kunci soal bilangan–ma'dud disusun dengan kaidah 'adad (bukan dari kunci buku). Periksa sekilas.
 - [ ] **Kalām (semua World):** periksa perintah, konteks untuk AI, dan kosakata target. Setelah kunci Groq aktif, coba 5–10 rekaman dan bandingkan nilai AI dengan penilaian Anda.
 - [ ] **Latihan yang tidak dimasukkan:** latihan bergambar, teka-teki silang, dan karangan bebas di buku tidak dimasukkan karena butuh gambar atau tidak bisa dinilai otomatis.
