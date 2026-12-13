@@ -44,7 +44,7 @@ Kunci di bawah **diduga** dari teks buku: untuk istimā', jawabannya hanya ada d
 - [ ] **Soal 2** (`q2`): بَيْتِي — الْمَدْرَسَةِ — السَّكَنِ — عَنِ — فِي — بَعِيْدٌ — أَنَا — أَسْكُنُ
     - Kunci: **بَيْتِي بَعِيْدٌ عَنِ الْمَدْرَسَةِ أَنَا أَسْكُنُ فِي السَّكَنِ** / **أَنَا أَسْكُنُ فِي السَّكَنِ بَيْتِي بَعِيْدٌ عَنِ الْمَدْرَسَةِ**
 - [ ] **Soal 3** (`q3`): نَحْنُ — الْمَدْرَسَةِ — مِنْهَا — مَعًا — إِلَى — نَذْهَبُ — وَنَرْجِعُ — صَبَاحًا — نَهَارًا
-    - Kunci: **نَحْنُ نَذْهَبُ إِلَى الْمَدْرَسَةِ صَبَاحًا وَنَرْجِعُ مِنْهَا نَهَارًا مَعًا**
+    - Kunci: **نَحْنُ نَذْهَبُ إِلَى الْمَدْرَسَةِ صَبَاحًا وَنَرْجِعُ مِنْهَا نَهَارًا مَعًا** / **نَحْنُ نَذْهَبُ مَعًا إِلَى الْمَدْرَسَةِ صَبَاحًا وَنَرْجِعُ مِنْهَا نَهَارًا**
 
 ---
 
@@ -276,11 +276,11 @@ Soal ini disusun dari teks buku agar latihan lebih seimbang. Periksa apakah soal
 
 ### World 04 · `w04-qiraah-02` — Bacaan (2) — Yaqut dan lomba kaligrafi
 
-- [ ] **Soal 5** (`q5`): مِنْ أَيْنَ عَرَفَ يَاقُوْتٌ الْخَطَّ أَوَّلَ مَرَّةٍ؟
+- [ ] **Soal 5** (`q5`): كَيْفَ تَعَرَّفَ يَاقُوْتٌ إِلَى الْخَطِّ الْعَرَبِيِّ لِأَوَّلِ مَرَّةٍ؟
     1. رَأَى أَخَاهُ الْكَبِيْرَ يَكْتُبُ فِي اللَّوْحَةِ ✅
-    2. مِنَ الْمُدَرِّسِ فِي الْجَامِعَةِ
-    3. مِنَ الشَّبَكَةِ الدَّوْلِيَّةِ
-    4. مِنْ صَدِيْقِهِ فِي الْمَلْعَبِ
+    2. رَأَى مُدَرِّسَهُ يَكْتُبُ فِي الْجَامِعَةِ
+    3. تَعَلَّمَ الْخَطَّ مِنَ الشَّبَكَةِ الدَّوْلِيَّةِ
+    4. رَأَى صَدِيقَهُ يَكْتُبُ فِي الْمَلْعَبِ
     - Kunci: pilihan ke-1: **رَأَى أَخَاهُ الْكَبِيْرَ يَكْتُبُ فِي اللَّوْحَةِ**
 
 ### World 05 · `w05-istima-01` — Menyimak hiwār — Berbagai profesi
@@ -463,7 +463,7 @@ Semua teks Arab disalin dari gambar halaman buku. Bandingkan dengan buku pada ha
 
 ## D. Catatan khusus
 
-- [ ] **World 06, kosakata:** buku menulis أَغْسِلُ فِي الْحَمَّامِ; aplikasi memakai أَغْتَسِلُ فِي الْحَمَّامِ (mandi). Tentukan mana yang dipakai.
+- [ ] **World 06, kosakata:** lapisan teks PDF buku Kemenag 2025 menulis أَغْتَسِلُ فِي الْحَمَّامِ (mandi), sama seperti aplikasi. Konfirmasi kepada ahli materi bila cetakan berbeda.
 - [ ] **World 06, bilangan:** kunci soal bilangan–ma'dud disusun dengan kaidah 'adad (bukan dari kunci buku). Periksa sekilas.
 - [ ] **Kalām (semua World):** periksa perintah, konteks untuk AI, dan kosakata target. Setelah kunci Groq aktif, coba 5–10 rekaman dan bandingkan nilai AI dengan penilaian Anda.
 - [ ] **Latihan yang tidak dimasukkan:** latihan bergambar, teka-teki silang, dan karangan bebas di buku tidak dimasukkan karena butuh gambar atau tidak bisa dinilai otomatis.

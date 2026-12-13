@@ -3,7 +3,7 @@
 #
 # STATUS PEMERIKSAAN
 #   Teks Arab disalin dari gambar halaman buku. Harakat perlu diperiksa guru.
-#   - Kosakata "أَغْتَسِلُ فِي الْحَمَّامِ": di buku tertulis أَغْسِلُ; di sini memakai أَغْتَسِلُ (mandi). Mohon dicek.
+#   - Kosakata "أَغْتَسِلُ فِي الْحَمَّامِ" sesuai lapisan teks PDF Kemenag 2025; konfirmasi cetakan dengan ahli materi.
 #   - Istimā' 02 memakai audio "latihan 2 daily activity" (hal. 179–180). Kuncinya sudah dicocokkan
 #     dengan transkrip audio (Groq Whisper); isi audionya berbeda dari bacaan "أعمالي اليومية".
 #   - Soal bertanda `sumber: tambahan` tidak ada di buku; disusun dari teks buku.
