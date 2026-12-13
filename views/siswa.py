@@ -7,6 +7,7 @@ import streamlit as st
 
 from lughaverse import gamification as g
 from lughaverse import nav, ui
+from lughaverse.panduan_petualangan import tampilkan_panduan_beranda
 from lughaverse.auth import current_profile
 from lughaverse.content import load_world, load_worlds, required_activity_ids
 from lughaverse.db import user_client
@@ -93,7 +94,9 @@ def beranda() -> None:
                 nav.go("peta")
         with art:
             st.markdown(ui.portrait(profile["character"]), unsafe_allow_html=True)
-
+            
+    tampilkan_panduan_beranda(st)
+    
     ui.stat_grid([
         ui.stat_card("Level", str(level), f"{into} / {need} XP ke level {level + 1}", "trophy",
                      "gold", progress=into / need),
