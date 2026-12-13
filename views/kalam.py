@@ -6,6 +6,7 @@ import streamlit as st
 
 from lughaverse import gamification as g
 from lughaverse import kalam_ai, ui
+from lughaverse.panduan_petualangan import tampilkan_contoh_kalam
 from lughaverse.auth import current_profile
 from lughaverse.db import service_client, user_client
 from views.world import next_action_button
@@ -179,6 +180,7 @@ def render(activity: dict, world_id: int) -> None:
                             unsafe_allow_html=True)
             st.caption(f"Rekam maksimal {kalam_ai.MAX_SECONDS // 60} menit. Bicaralah dengan jelas "
                        "di tempat yang tenang. Nilai dari AI adalah nilai final.")
+            tampilkan_contoh_kalam(st, ui, activity["id"])
             recording = st.audio_input("Tekan mikrofon untuk mulai merekam",
                                        key=f"rec_{activity['id']}_{q['id']}")
             if recording is not None and st.button("Kirim rekaman", type="primary",
