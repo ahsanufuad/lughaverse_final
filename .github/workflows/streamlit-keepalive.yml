@@ -1,17 +1,18 @@
 # Lughaverse Academy - safe, public browser availability check.
-# Only visits the public landing/login page. Does not fill forms, login or write to DB.
+# Public availability check; one bounded recovery click on the official sleep page.
+# No form submission, login, credentials, or database writes.
 # Scheduled browser visits may reduce inactivity, but DO NOT guarantee 24/7 uptime.
 name: Streamlit Keep-Alive (browser test)
 
 on:
   schedule:
-    # 02.41 / 08.41 / 14.41 / 20.41 WIB (= 19.41 / 01.41 / 07.41 / 13.41 UTC)
+    # Every 3 hours: 02.41 / 05.41 / 08.41 / 11.41 / 14.41 / 17.41 / 20.41 / 23.41 WIB.
     # Active ONLY on default branch, after a separate approved merge.
-    - cron: '41 1,7,13,19 * * *'
+    - cron: '41 1,4,7,10,13,16,19,22 * * *'
   workflow_dispatch:
   push:
     branches:
-      - setup/streamlit-keepalive-20261212
+      - fix/streamlit-keepalive-recovery-20261216
     paths:
       - .github/workflows/streamlit-keepalive.yml
 
@@ -25,7 +26,7 @@ concurrency:
 jobs:
   browser-check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 16
     steps:
       - name: Siapkan Python
         uses: actions/setup-python@v7
@@ -35,92 +36,111 @@ jobs:
         run: |
           python -m pip install 'playwright>=1.55,<2'
           python -m playwright install --with-deps chromium
-      - name: Verifikasi teks halaman login Lughaverse melalui browser
+      - name: Uji fixture dan verifikasi login atau pemulihan Streamlit
         shell: bash
         run: |
           python - <<'PY_BROWSER'
-          import sys
           import time
           from urllib.parse import urlsplit
           from playwright.sync_api import sync_playwright, Error as PlaywrightError
-
+          
           APP_URL = 'https://lughaverse-final.streamlit.app/'
-          SCREENSHOT = 'streamlit-browser-diagnostic.png'
-          REQUIRED = (
-              'masuk atau buat akun untuk mulai belajar',
-              'daftar sebagai siswa',
-              'kata sandi',
-          )
-
+          HOST = urlsplit(APP_URL).hostname
+          REQUIRED = ('masuk atau buat akun untuk mulai belajar', 'daftar sebagai siswa', 'kata sandi')
+          SLEEP_TEXT = 'this app has gone to sleep due to inactivity'
+          WAKE_TEXT = 'Yes, get this app back up!'
+          
+          def trusted(url):
+              u = urlsplit(url)
+              return u.scheme == 'https' and u.hostname == HOST and u.port in (None, 443)
+          
+          def probe(page, wake, wait_seconds=180, allow_wake=True):
+              deadline = time.monotonic() + wait_seconds
+              while time.monotonic() < deadline:
+                  if not trusted(page.url):
+                      raise RuntimeError('Host aplikasi tidak sesuai; tindakan dihentikan.')
+                  for frame in page.frames:
+                      if not trusted(frame.url):
+                          continue
+                      try:
+                          body = frame.locator('body').inner_text(timeout=2000).casefold()
+                          if all(phrase in body for phrase in REQUIRED):
+                              return True
+                          if SLEEP_TEXT in body and allow_wake and not wake[0]:
+                              button = frame.get_by_text(WAKE_TEXT, exact=True)
+                              if button.count() == 1 and button.is_visible():
+                                  wake[0] = True  # satu upaya klik per run, termasuk jika klik timeout
+                                  print('HIBERNASI: tombol pemulihan resmi terdeteksi.', flush=True)
+                                  button.click(timeout=5000)
+                                  deadline = max(deadline, time.monotonic() + wait_seconds)
+                                  break
+                      except PlaywrightError:
+                          continue
+                  page.wait_for_timeout(1000)
+              return False
+          
+          def check(browser, url=APP_URL, wait_seconds=180, pause_ms=1000, fixture=None):
+              wake = [False]
+              for attempt in (1, 2):
+                  context = browser.new_context(locale='id-ID', viewport={'width': 1280, 'height': 800})
+                  page = context.new_page()
+                  sockets = []
+                  page.on('websocket', lambda ws: sockets.append(urlsplit(ws.url).path))
+                  if fixture is not None:
+                      fixture(page, attempt)
+                  try:
+                      response = page.goto(url, wait_until='domcontentloaded', timeout=45000)
+                      print(f'INFO: Percobaan {attempt}; HTTP {response.status if response else "-"}', flush=True)
+                      if probe(page, wake, wait_seconds):
+                          page.wait_for_timeout(pause_ms)
+                          if fixture is None:
+                              page.screenshot(path='streamlit-browser-diagnostic.png', full_page=True, timeout=15000)
+                          print(f'PASS: Tiga penanda login cocok; wake_clicked={wake[0]}; ws={len(sockets)}.', flush=True)
+                          return True
+                      print(f'FAIL: Login belum terverifikasi; wake_clicked={wake[0]}; ws={len(sockets)}.', flush=True)
+                  except (PlaywrightError, RuntimeError) as exc:
+                      print(f'INFO: Kendala {type(exc).__name__}', flush=True)
+                  finally:
+                      if fixture is None:
+                          try:
+                              page.screenshot(path='streamlit-browser-diagnostic.png', full_page=True, timeout=15000)
+                          except PlaywrightError:
+                              print('INFO: Screenshot tidak dapat diambil.', flush=True)
+                      context.close()
+                  if attempt == 1 and fixture is None:
+                      time.sleep(15)
+              return False
+          
+          def test_fixtures(browser):
+              # Semua request pada pengujian ini dicegat. Tidak menghubungi Streamlit.
+              login = '<p>' + '</p><p>'.join(REQUIRED) + '</p>'
+              sleeping = '<p>This app has gone to sleep due to inactivity.</p>'
+              button = '<button>Yes, get this app back up!</button>'
+              recovered = sleeping + button + '<script>document.querySelector("button").onclick=()=>{document.body.innerHTML=' + repr(login) + '}</script>'
+              cases = [
+                  ('login langsung', lambda n: login, True),
+                  ('hibernasi lalu pulih', lambda n: recovered, True),
+                  ('retry setelah halaman kosong', lambda n: '<p>Loading</p>' if n == 1 else login, True),
+                  ('hibernasi tidak pulih', lambda n: sleeping + button, False),
+                  ('tombol tanpa penanda hibernasi', lambda n: button, False),
+              ]
+              for name, html, expected in cases:
+                  def fixture(page, attempt):
+                      page.route('**/*', lambda route: route.fulfill(status=200, content_type='text/html', body=html(attempt)))
+                  actual = check(browser, wait_seconds=2, pause_ms=0, fixture=fixture)
+                  assert actual == expected, name
+                  print('TEST PASS: ' + name, flush=True)
+              print('TEST PASS: 5/5 fixture browser terisolasi.', flush=True)
+          
           with sync_playwright() as pw:
               browser = pw.chromium.launch(headless=True)
-              context = browser.new_context(
-                  locale='id-ID', viewport={'width': 1280, 'height': 800}
-              )
-              page = context.new_page()
-              websocket_paths = []
-              page_errors = []
-              page.on('websocket', lambda ws: websocket_paths.append(urlsplit(ws.url).path))
-              page.on('pageerror', lambda exc: page_errors.append(type(exc).__name__))
-
               try:
-                  response = page.goto(APP_URL, wait_until='domcontentloaded', timeout=60000)
-                  print(f'INFO: HTTP awal {response.status if response else "tidak tersedia"}.', flush=True)
-
-                  # UI login terlihat pada screenshot sebelumnya, tetapi locator
-                  # get_by_role(button, name='Masuk') pernah timeout. Jangan jadikan
-                  # role/tombol itu satu-satunya dasar keputusan PASS/FAIL.
-                  found = False
-                  max_chars = 0
-                  deadline = time.monotonic() + 150
-                  while time.monotonic() < deadline:
-                      # Streamlit bisa merender UI pada frame utama atau frame anak.
-                      for frame in page.frames:
-                          try:
-                              body = frame.locator('body').inner_text(timeout=2000).casefold()
-                          except PlaywrightError:
-                              continue
-                          max_chars = max(max_chars, len(body))
-                          if all(phrase in body for phrase in REQUIRED):
-                              found = True
-                              break
-                      if found:
-                          break
-                      page.wait_for_timeout(3000)
-
-                  if not found:
-                      url = urlsplit(page.url)
-                      print(
-                          'FAIL: Teks login Lughaverse tidak terdeteksi; '
-                          f'host={url.hostname or "-"}; path={url.path or "/"}; '
-                          f'max_visible_chars={max_chars}; ws={len(websocket_paths)}; '
-                          f'js_errors={len(page_errors)}.',
-                          flush=True,
-                      )
-                      raise RuntimeError('Tampilan login belum terverifikasi.')
-
-                  # Biarkan sesi browser berlangsung sebentar, seperti kunjungan normal.
-                  page.wait_for_timeout(12000)
-                  page.screenshot(path=SCREENSHOT, full_page=True, timeout=15000)
-                  stream_ws = [p for p in websocket_paths if p.endswith('/_stcore/stream')]
-                  print('PASS: Chromium merender teks login Lughaverse (3 penanda cocok).', flush=True)
-                  print(
-                      f'INFO: WebSocket teramati {len(websocket_paths)}; '
-                      f'Streamlit stream {len(stream_ws)}.', flush=True,
-                  )
+                  test_fixtures(browser)
+                  if not check(browser, pause_ms=12000):
+                      raise SystemExit('FAIL: aplikasi belum pulih setelah dua percobaan.')
                   print('Tidak mengisi formulir, login, atau mengubah data.', flush=True)
-                  print('Batasan: kunjungan browser yang sukses bukan jaminan anti-sleep 24/7.', flush=True)
-
-              except (PlaywrightError, RuntimeError) as exc:
-                  print(f'INFO: jenis kendala {type(exc).__name__}.', flush=True)
-                  try:
-                      page.screenshot(path=SCREENSHOT, full_page=True, timeout=15000)
-                      print('INFO: Screenshot diagnostik tersimpan.', flush=True)
-                  except PlaywrightError:
-                      print('INFO: Screenshot tidak dapat diambil.', flush=True)
-                  sys.exit(1)
+                  print('Kunjungan browser bukan jaminan anti-sleep 24/7.', flush=True)
               finally:
-                  context.close()
                   browser.close()
           PY_BROWSER
       - name: Simpan bukti browser (berhasil atau gagal)
