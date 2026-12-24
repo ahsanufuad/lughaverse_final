@@ -430,6 +430,45 @@ input:focus-visible, textarea:focus-visible, summary:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
 }
+
+/* Responsive student navigation; native menu remains a fallback. */
+.st-key-lv-mobile-nav { display: none !important; }
+[data-testid="stMainBlockContainer"] { padding-top: 2rem !important; }
+.st-key-lv_panduan_toggle button {
+  background: #0F4D3A !important; color: #FFFFFF !important;
+  border: 2px solid #D4AF37 !important; min-height: 48px;
+}
+.st-key-lv_panduan_toggle button * { color: #FFFFFF !important; }
+.st-key-lv_panduan_toggle button:hover { background: #1B6848 !important; }
+@media (max-width: 767px) {
+  [data-testid="stMainBlockContainer"] { padding-top: 1rem !important; }
+  [data-testid="stMainBlockContainer"]:has(.st-key-lv-mobile-nav) {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .st-key-lv-mobile-nav {
+    display: block !important; position: fixed !important;
+    bottom: 0; left: 0; right: 0; width: 100% !important;
+    z-index: 999; background: #0F4D3A; border-top: 2px solid #D4AF37;
+    padding: .35rem .2rem calc(.35rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 18px rgba(0,0,0,.14);
+  }
+  .st-key-lv-mobile-nav [data-testid="stVerticalBlock"] {
+    display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .1rem !important; align-items: stretch;
+  }
+  .st-key-lv-mobile-nav [data-testid="stElementContainer"] { min-width: 0; }
+  .st-key-lv-mobile-nav a {
+    display: flex !important; flex-direction: column; align-items: center;
+    justify-content: center; gap: .2rem; min-height: 52px; padding: .2rem !important;
+    color: #FFFFFF !important; border-radius: 8px; text-align: center;
+  }
+  .st-key-lv-mobile-nav a * { color: inherit !important; font-size: .72rem; }
+  .st-key-lv-mobile-nav a [data-testid="stIconMaterial"] { font-size: 1.25rem; }
+  .st-key-lv-mobile-nav a[aria-current="page"], .st-key-lv-mobile-nav a:hover {
+    background: #326147 !important; color: #F5D76E !important;
+  }
+}
+
 </style>
 """
 
