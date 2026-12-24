@@ -200,6 +200,7 @@ def render() -> None:
                                       default=wanted if wanted in (TAB_MATERI, TAB_LATIHAN) else TAB_MATERI)
 
     with tab_materi:
+        st.caption("Rujukan utama materi: Buku Siswa Bahasa Arab MA Kelas X, Kementerian Agama (2025). Materi diadaptasi untuk Lughaverse Academy.")
         for m in world.get("materi", []):
             with st.expander(m["judul"], icon=MATERI_ICON.get(m["jenis"])):
                 _render_materi(m)
