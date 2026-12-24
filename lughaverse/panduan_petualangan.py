@@ -117,7 +117,9 @@ def tampilkan_contoh_kalam(st, ui, activity_id: str) -> None:
 
 def tampilkan_panduan_beranda(st) -> None:
     """Panduan opsional satu panel; tidak menambah halaman atau menyimpan data."""
-    with st.expander("Panduan Petualangan — Cara Belajar", expanded=False):
+    if st.button("Panduan Petualangan — Cara Belajar", type="primary", width="stretch", key="lv_panduan_toggle"):
+        st.session_state.lv_panduan_open = not st.session_state.get("lv_panduan_open", False)
+    if st.session_state.get("lv_panduan_open", False):
         for nomor, (judul, uraian) in enumerate(LANGKAH_BELAJAR, start=1):
             st.markdown(f"**{nomor}. {judul}** — {uraian}")
         st.info(

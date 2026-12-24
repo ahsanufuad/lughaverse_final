@@ -133,14 +133,20 @@ def _show_history(question: dict, activity: dict, world_id: int, profile: dict) 
                 cols = st.columns(len(aspects))
                 for col, (aid, nama) in zip(cols, aspects.items()):
                     col.metric(nama, f"{rs.get('skor', {}).get(aid, '-')}/4")
-                st.info(r["feedback"])
-                for k in rs.get("koreksi", []):
-                    with st.container(border=True):
-                        st.markdown(ui.badge("Ucapanmu", "locked"), unsafe_allow_html=True)
-                        ui.arabic(k["salah"], size="1.3rem")
-                        st.markdown(ui.badge("Seharusnya", "success"), unsafe_allow_html=True)
-                        ui.arabic(k["benar"], size="1.3rem")
-                        st.caption(k["penjelasan"])
+                feedback = r.get("feedback") or ""
+                summary = feedback[:240].rsplit(" ", 1)[0] + "…" if len(feedback) > 240 else feedback
+                st.info(summary or "Lihat skor dan koreksi untuk memperbaiki latihanmu.")
+                if feedback or rs.get("koreksi"):
+                    with st.expander("Lihat rincian umpan balik"):
+                        if feedback:
+                            st.write(feedback)
+                        for k in rs.get("koreksi", []):
+                            with st.container(border=True):
+                                st.markdown(ui.badge("Ucapanmu", "locked"), unsafe_allow_html=True)
+                                ui.arabic(k["salah"], size="1.3rem")
+                                st.markdown(ui.badge("Seharusnya", "success"), unsafe_allow_html=True)
+                                ui.arabic(k["benar"], size="1.3rem")
+                                st.caption(k["penjelasan"])
                 with st.expander("Transkrip (hasil suara → teks)"):
                     st.caption("Transkrip dibuat otomatis tanpa harakat. Harakat tidak ikut dinilai.")
                     ui.arabic(r.get("transcript") or "", size="1.3rem")

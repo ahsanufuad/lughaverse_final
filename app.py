@@ -54,8 +54,8 @@ def pages_for(role: str) -> list:
                     url_path="status", default=True)]
 
 
-def sidebar(profile: dict) -> None:
-    with st.sidebar:
+def account_bar(profile: dict) -> None:
+    with st.expander("Akun dan profil", expanded=False):
         ui.user_card(profile, ROLE_LABEL.get(profile["role"], profile["role"]))
         if st.button("Keluar", icon=":material/logout:", width="stretch"):
             auth.sign_out()
@@ -86,8 +86,9 @@ def main() -> None:
                       position="hidden").run()
         return
 
-    sidebar(profile)
-    st.navigation(pages_for(profile["role"])).run()
+    page = st.navigation(pages_for(profile["role"]), position="top")
+    account_bar(profile)
+    page.run()
 
 
 if __name__ == "__main__":   # Streamlit menjalankan file ini sebagai __main__
