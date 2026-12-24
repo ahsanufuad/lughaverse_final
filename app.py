@@ -62,6 +62,19 @@ def account_bar(profile: dict) -> None:
             st.rerun()
 
 
+def mobile_student_nav() -> None:
+    """Native page links, styled as a mobile-only bottom navigation."""
+    with st.container(key="lv-mobile-nav"):
+        for name, label, icon in (
+            ("beranda", "Beranda", "home"),
+            ("peta", "Peta", "map"),
+            ("minigame", "Game", "sports_esports"),
+            ("jurnal", "Jurnal", "menu_book"),
+            ("kelas", "Kelas", "groups"),
+        ):
+            st.page_link(nav.PAGES[name], label=label, icon=f":material/{icon}:", width="stretch")
+
+
 def main() -> None:
     ui.setup()
     st.logo(str(ui.IMG_DIR / "logo_wide.svg"), size="large", icon_image=str(ui.IMG_DIR / "logo.svg"))
@@ -87,6 +100,8 @@ def main() -> None:
         return
 
     page = st.navigation(pages_for(profile["role"]), position="top")
+    if profile["role"] == "siswa":
+        mobile_student_nav()
     account_bar(profile)
     page.run()
 
