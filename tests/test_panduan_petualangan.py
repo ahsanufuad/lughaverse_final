@@ -30,9 +30,20 @@ def test_panduan_tepat_empat_langkah():
     ]
 
 
+class SessionState(dict):
+    def __setattr__(self, name, value):
+        self[name] = value
+
+
 class FakeStreamlit:
     def __init__(self):
         self.events = []
+        self.session_state = SessionState()
+        self.clicked = False
+
+    def button(self, label, **kwargs):
+        self.events.append(("button", label, kwargs))
+        return self.clicked
 
     @contextmanager
     def expander(self, label, expanded=False):
@@ -75,6 +86,17 @@ def test_unknown_activity_fails_open_gracefully():
 def test_panduan_dapat_dibuka_tanpa_mutasi():
     st = FakeStreamlit()
     tampilkan_panduan_beranda(st)
-    assert st.events[0][0] == "expander"
+    assert st.events[0][0] == "button"
+    assert st.events[0][2]["type"] == "primary"
+    assert not st.session_state
+    assert not any(e[0] == "markdown" for e in st.events)
+    st.clicked = True
+    tampilkan_panduan_beranda(st)
     assert len([e for e in st.events if e[0] == "markdown"]) == 4
     assert "minimal 75" in " ".join(str(e[1]) for e in st.events)
+
+    assert st.session_state["lv_panduan_open"] is True
+    st.events.clear()
+    tampilkan_panduan_beranda(st)
+    assert st.session_state["lv_panduan_open"] is False
+    assert not any(e[0] == "markdown" for e in st.events)
