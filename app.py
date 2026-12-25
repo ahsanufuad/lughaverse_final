@@ -62,16 +62,21 @@ def account_bar(profile: dict) -> None:
             st.rerun()
 
 
-def mobile_student_nav() -> None:
-    """Native page links, styled as a mobile-only bottom navigation."""
-    with st.container(key="lv-mobile-nav"):
-        for name, label, icon in (
-            ("beranda", "Beranda", "home"),
-            ("peta", "Peta", "map"),
-            ("minigame", "Game", "sports_esports"),
-            ("jurnal", "Jurnal", "menu_book"),
-            ("kelas", "Kelas", "groups"),
-        ):
+def mobile_student_nav(active_url_path: str = "") -> None:
+    """Native page links, styled as a mobile-only bottom navigation.
+
+    st.page_link emits no aria-current, so the active item is marked through the container
+    key (lv-mobile-nav-on-<page>), which ui.py styles."""
+    items = (
+        ("beranda", "Beranda", "home"),
+        ("peta", "Peta", "map"),
+        ("minigame", "Game", "sports_esports"),
+        ("jurnal", "Jurnal", "menu_book"),
+        ("kelas", "Kelas", "groups"),
+    )
+    active = next((n for n, _, _ in items if nav.PAGES[n].url_path == active_url_path), "none")
+    with st.container(key=f"lv-mobile-nav-on-{active}"):
+        for name, label, icon in items:
             st.page_link(nav.PAGES[name], label=label, icon=f":material/{icon}:", width="stretch")
 
 
@@ -101,7 +106,7 @@ def main() -> None:
 
     page = st.navigation(pages_for(profile["role"]), position="top")
     if profile["role"] == "siswa":
-        mobile_student_nav()
+        mobile_student_nav(page.url_path)
     account_bar(profile)
     page.run()
 
