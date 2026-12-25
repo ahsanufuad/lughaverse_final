@@ -5,7 +5,9 @@ from contextlib import contextmanager
 from lughaverse.panduan_petualangan import (
     CONTOH_KALAM,
     LANGKAH_BELAJAR,
+    ada_contoh_kalam,
     tampilkan_contoh_kalam,
+    tampilkan_contoh_satu_kalimat,
     tampilkan_panduan_beranda,
 )
 
@@ -100,3 +102,20 @@ def test_panduan_dapat_dibuka_tanpa_mutasi():
     tampilkan_panduan_beranda(st)
     assert st.session_state["lv_panduan_open"] is False
     assert not any(e[0] == "markdown" for e in st.events)
+
+
+def test_tahap_satu_hanya_kalimat_pertama():
+    for identitas, contoh in CONTOH_KALAM.items():
+        st, ui = FakeStreamlit(), FakeUi()
+        tampilkan_contoh_satu_kalimat(st, ui, identitas)
+        assert ui.events == [(contoh.kalimat[0], "1.35rem")]
+        assert "satu kalimat" in st.events[0][1]
+        assert not any(e[0] == "button" for e in st.events)
+
+
+def test_tahap_satu_aman_untuk_tugas_tanpa_contoh():
+    st, ui = FakeStreamlit(), FakeUi()
+    tampilkan_contoh_satu_kalimat(st, ui, "other-kalam-01")
+    assert not st.events and not ui.events
+    assert not ada_contoh_kalam("other-kalam-01")
+    assert all(ada_contoh_kalam(i) for i in EXPECTED)

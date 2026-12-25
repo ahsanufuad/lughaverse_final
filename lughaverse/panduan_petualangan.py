@@ -115,6 +115,21 @@ def tampilkan_contoh_kalam(st, ui, activity_id: str) -> None:
         st.caption("Contoh ini disusun sebagai pendamping pembelajaran dan perlu ditelaah ahli materi.")
 
 
+def ada_contoh_kalam(activity_id: str) -> bool:
+    return activity_id in CONTOH_KALAM
+
+
+def tampilkan_contoh_satu_kalimat(st, ui, activity_id: str) -> None:
+    """Tahap 1: hanya kalimat pertama sebagai pemanasan; tidak merekam dan tidak menilai."""
+    contoh = CONTOH_KALAM.get(activity_id)
+    if contoh is None:
+        return
+    with st.expander("Contoh kalām — mulai dari satu kalimat", expanded=True):
+        st.caption(f"Contoh {contoh.tema.lower()}; ucapkan dulu satu kalimat ini dengan suara keras.")
+        ui.arabic(contoh.kalimat[0], size="1.35rem")
+        st.caption("Pemanasan ini tidak direkam dan tidak dinilai.")
+
+
 def tampilkan_panduan_beranda(st) -> None:
     """Panduan opsional satu panel; tidak menambah halaman atau menyimpan data."""
     if st.button("Panduan Petualangan — Cara Belajar", type="primary", width="stretch", key="lv_panduan_toggle"):
