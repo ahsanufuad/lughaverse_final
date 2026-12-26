@@ -6,7 +6,6 @@ import streamlit as st
 
 from lughaverse import gamification as g
 from lughaverse import kalam_ai, ui
-from lughaverse.arabic import strip_harakat
 from lughaverse.panduan_petualangan import tampilkan_contoh_kalam
 from lughaverse.auth import current_profile
 from lughaverse.db import service_client, user_client
@@ -143,14 +142,14 @@ def _show_history(question: dict, activity: dict, world_id: int, profile: dict) 
                             st.write(feedback)
                         for k in rs.get("koreksi", []):
                             with st.container(border=True):
-                                st.markdown(ui.badge("Ucapanmu · hasil mesin", "locked"), unsafe_allow_html=True)
-                                ui.arabic(strip_harakat(k["salah"]), size="1.3rem")
+                                st.markdown(ui.badge("Ucapanmu", "locked"), unsafe_allow_html=True)
+                                ui.arabic(kalam_ai.pulihkan_tanwin(k["salah"]), size="1.3rem")
                                 st.markdown(ui.badge("Seharusnya", "success"), unsafe_allow_html=True)
                                 ui.arabic(k["benar"], size="1.3rem")
                                 st.caption(k["penjelasan"])
                 with st.expander("Transkrip (hasil suara → teks)"):
                     st.caption("Transkrip dibuat otomatis tanpa harakat. Harakat tidak ikut dinilai.")
-                    ui.arabic(strip_harakat(r.get("transcript") or ""), size="1.3rem")
+                    ui.arabic(kalam_ai.pulihkan_tanwin(r.get("transcript") or ""), size="1.3rem")
             else:
                 if r["status"] == "gagal" and r.get("error_message"):
                     st.warning(r["error_message"])

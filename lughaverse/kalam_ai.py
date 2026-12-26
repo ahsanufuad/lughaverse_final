@@ -15,7 +15,7 @@ from functools import lru_cache
 
 import yaml
 
-from lughaverse.arabic import normalize, strip_harakat
+from lughaverse.arabic import normalize
 from lughaverse.content import CONTENT_DIR
 from lughaverse.db import secret
 
@@ -183,31 +183,29 @@ def _friendly(exc: Exception) -> KalamError:
 
 
 def _stt_hint(question: dict | None) -> str:
-    """Petunjuk kosakata untuk Whisper agar kata-kata tema World lebih tepat dikenali.
-
-    Dikirim TANPA harakat: Whisper meniru gaya petunjuknya, dan petunjuk berharakat membuatnya
-    menulis tanwin sebagai huruf nun (مُدَرِّسُنْ)."""
+    """Petunjuk kosakata untuk Whisper agar kata-kata tema World lebih tepat dikenali."""
     words = (question or {}).get("kosakata_target", [])
-    return strip_harakat("، ".join(words))[:400]
+    return "، ".join(words)[:400]
 
 
-_TANWIN_NUN = re.compile(r"[\u064B-\u0650]\u0646\u0652?$")   # harakat + nun (+ sukun) di akhir kata
+_TANWIN_NUN = re.compile(r"([\u064B-\u0650])\u0646\u0652?$")   # harakat + nun (+ sukun) di akhir kata
+_JADI_TANWIN = {"\u064E": "\u064B", "\u064F": "\u064C", "\u0650": "\u064D"}   # fatha, dhamma, kasra
+_TANDA_BACA = ".,،؟!?:؛"
 _MIN_HURUF_TANWIN = 4   # kata pendek seperti مِنْ، عَنْ، إِنْ، أَنْ، لَنْ dianggap partikel asli
 
 
-def bersihkan_transkrip(text: str, question: dict | None = None) -> str:
-    """Membuang harakat dari transkrip dan memulihkan tanwin yang ditulis Whisper sebagai nun.
+def pulihkan_tanwin(text: str) -> str:
+    """Mengganti nun di akhir kata (harakat + نْ) menjadi tanwin: مُدَرِّسُنْ → مُدَرِّسٌ.
 
-    Pola: harakat lalu nun (+ sukun) di akhir kata, mis. مُدَرِّسُنْ → مدرس. Kata pendek
-    (partikel مِنْ عَنْ إِنْ أَنْ لَنْ) tidak diubah. `question` dipertahankan agar pemanggil lama tetap jalan."""
+    Whisper kadang menulis tanwin sebagai huruf nun. Harakat lain dibiarkan. Kata pendek
+    (partikel مِنْ عَنْ إِنْ أَنْ لَنْ) dan jamak (مُدَرِّسُونْ) tidak berubah."""
     hasil = []
-    for word in text.split():
-        base = normalize(word)
-        if not base:
-            continue
-        if _TANWIN_NUN.search(word.strip(".,،؟!?:؛")) and len(base) > _MIN_HURUF_TANWIN:
-            base = base[:-1]
-        hasil.append(base)
+    for token in text.split():
+        inti = token.rstrip(_TANDA_BACA)
+        m = _TANWIN_NUN.search(inti)
+        if m and m.group(1) in _JADI_TANWIN and len(normalize(inti)) > _MIN_HURUF_TANWIN:
+            token = inti[:m.start()] + _JADI_TANWIN[m.group(1)] + token[len(inti):]
+        hasil.append(token)
     return " ".join(hasil)
 
 
@@ -220,7 +218,7 @@ def transcribe(audio: bytes, filename: str, question: dict | None = None) -> str
         )
     except Exception as exc:
         raise _friendly(exc) from exc
-    return bersihkan_transkrip((res.text or "").strip(), question)
+    return pulihkan_tanwin((res.text or "").strip())
 
 
 def grade(transcript: str, question: dict, rubric: dict | None = None) -> KalamResult:

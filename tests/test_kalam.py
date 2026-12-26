@@ -116,7 +116,7 @@ def test_assess_full_flow(monkeypatch):
     assert [k["salah"] for k in result.corrections] == ["هو طالبة"]
     stt = fake.calls[0][1]
     assert stt["model"] == "whisper-large-v3" and stt["language"] == "ar"
-    assert "اسمي" in stt["prompt"] and "ْ" not in stt["prompt"]                      # kosakata target membantu pengenalan kata
+    assert "اِسْمِي" in stt["prompt"]                      # kosakata target membantu pengenalan kata
     chat = fake.calls[1][1]
     assert chat["model"] == "openai/gpt-oss-120b"
     assert chat["response_format"]["json_schema"]["strict"] is True
@@ -179,17 +179,15 @@ def test_writing_only_corrections_are_dropped():
 
 def test_tanwin_yang_ditulis_nun_dipulihkan():
     from lughaverse import kalam_ai
-    assert kalam_ai.bersihkan_transkrip("أَبِي مُدَرِّسُنْ") == "ابي مدرس"   # kasus nyata dari uji
-    assert kalam_ai.bersihkan_transkrip("هَذَا كِتَابِنْ جَمِيلٌ") == "هذا كتاب جميل"
-    assert kalam_ai.bersihkan_transkrip("مُدَرِّسُن.") == "مدرس"
+    assert kalam_ai.pulihkan_tanwin("أَبِي مُدَرِّسُنْ") == "أَبِي مُدَرِّسٌ"   # kasus nyata dari uji
+    assert kalam_ai.pulihkan_tanwin("هَذَا كِتَابِنْ جَمِيلٌ") == "هَذَا كِتَابٍ جَمِيلٌ"
+    assert kalam_ai.pulihkan_tanwin("مُدَرِّسَنْ.") == "مُدَرِّسً."
 
 
-def test_nun_asli_tidak_dibuang():
+def test_nun_asli_tidak_diubah():
     from lughaverse import kalam_ai
-    assert kalam_ai.bersihkan_transkrip("أَنَا مِنْ كُودُوسْ") == "انا من كودوس"
-    assert kalam_ai.bersihkan_transkrip("عَنْ إِنْ أَنْ لَنْ") == "عن ان ان لن"
-    assert kalam_ai.bersihkan_transkrip("هُمْ مُدَرِّسُونْ") == "هم مدرسون"   # jamak: huruf و sebelum nun
-    assert kalam_ai.bersihkan_transkrip("مدرسن") == "مدرسن"   # tanpa harakat tidak ditebak
+    for teks in ("أَنَا مِنْ كُودُوسْ", "عَنْ إِنْ أَنْ لَنْ", "هُمْ مُدَرِّسُونْ", "مدرسن"):
+        assert kalam_ai.pulihkan_tanwin(teks) == teks
 
 
 def test_koreksi_beda_tanwin_dibuang():
@@ -198,9 +196,3 @@ def test_koreksi_beda_tanwin_dibuang():
           {"salah": "أنا يدرس", "benar": "أنا أدرس", "penjelasan": "fi'il"}]
     hasil = kalam_ai.meaningful_corrections(ks)
     assert [k["salah"] for k in hasil] == ["أنا يدرس"]
-
-
-def test_petunjuk_whisper_tanpa_harakat():
-    from lughaverse import kalam_ai
-    hint = kalam_ai._stt_hint({"kosakata_target": ["مُدَرِّسٌ", "فِي فَصْلِي"]})
-    assert hint == "مدرس، في فصلي"
