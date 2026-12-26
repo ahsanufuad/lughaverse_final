@@ -56,3 +56,14 @@ def test_class_summary():
     rows = reports.student_rows(STUDENTS, ATTEMPTS, ACTS, [1, 2], TODAY)
     s = reports.class_summary(rows, TODAY, {x["id"]: x["last_active_date"] for x in STUDENTS})
     assert s == {"siswa": 2, "aktif_hari_ini": 1, "rata_rata": 80.0, "latihan_selesai": 0.5}
+
+
+def test_rekap_world_terpilih():
+    semua = reports.rekap_world(STUDENTS, ATTEMPTS, ACTS, [1, 2], TODAY)
+    satu = reports.rekap_world(STUDENTS, ATTEMPTS, ACTS, [1], TODAY)
+    budi_semua = next(r for r in semua if r["Nama"] == "Budi")
+    budi_satu = next(r for r in satu if r["Nama"] == "Budi")
+    assert "Nilai W02" in budi_semua and "Nilai W02" not in budi_satu
+    assert budi_satu["Rata-rata World"] == 80.0
+    assert budi_semua["Rata-rata World"] == 40.0          # (80 + 0) / 2
+    assert next(r for r in satu if r["Nama"] == "aisyah")["Rata-rata World"] == 0.0

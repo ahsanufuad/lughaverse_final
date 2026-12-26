@@ -175,3 +175,24 @@ def test_writing_only_corrections_are_dropped():
         {"salah": "هو طالبة", "benar": "هِيَ طَالِبَةٌ", "penjelasan": "dhamir perempuan"},
     ])
     assert [k["salah"] for k in keep] == ["هو طالبة"]
+
+
+def test_tanwin_yang_ditulis_nun_dipulihkan():
+    from lughaverse import kalam_ai
+    assert kalam_ai.pulihkan_tanwin("أَبِي مُدَرِّسُنْ") == "أَبِي مُدَرِّسٌ"   # kasus nyata dari uji
+    assert kalam_ai.pulihkan_tanwin("هَذَا كِتَابِنْ جَمِيلٌ") == "هَذَا كِتَابٍ جَمِيلٌ"
+    assert kalam_ai.pulihkan_tanwin("مُدَرِّسَنْ.") == "مُدَرِّسً."
+
+
+def test_nun_asli_tidak_diubah():
+    from lughaverse import kalam_ai
+    for teks in ("أَنَا مِنْ كُودُوسْ", "عَنْ إِنْ أَنْ لَنْ", "هُمْ مُدَرِّسُونْ", "مدرسن"):
+        assert kalam_ai.pulihkan_tanwin(teks) == teks
+
+
+def test_koreksi_beda_tanwin_dibuang():
+    from lughaverse import kalam_ai
+    ks = [{"salah": "أَبِي مُدَرِّسُنْ", "benar": "أَبِي مُدَرِّسٌ", "penjelasan": "bentuk nominal"},
+          {"salah": "أنا يدرس", "benar": "أنا أدرس", "penjelasan": "fi'il"}]
+    hasil = kalam_ai.meaningful_corrections(ks)
+    assert [k["salah"] for k in hasil] == ["أنا يدرس"]

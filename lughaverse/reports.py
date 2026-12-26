@@ -68,6 +68,21 @@ def student_rows(
     return sorted(rows, key=lambda r: r["Nama"].lower())
 
 
+def rekap_world(students: list[dict], attempts: list[dict], activities: list[dict],
+                world_ids: list[int], today: date) -> list[dict]:
+    """Rekap nilai untuk World yang dipilih guru (satu, beberapa, atau semua).
+
+    Rata-rata, latihan selesai, dan nilai per maharah hanya menghitung latihan di World terpilih.
+    'Rata-rata World' = rata-rata Nilai W.. dari World terpilih (belum dikerjakan dihitung 0)."""
+    dipilih = [w for w in world_ids]
+    acts = [a for a in activities if a["world_id"] in set(dipilih)]
+    rows = student_rows(students, attempts, acts, dipilih, today)
+    for row in rows:
+        nilai = [row[k] for k in (f"Nilai W{w:02d}" for w in dipilih) if k in row]
+        row["Rata-rata World"] = _avg(nilai)
+    return rows
+
+
 def activity_rows(student_ids: list[str], attempts: list[dict], activities: list[dict]) -> list[dict]:
     """Satu baris per latihan: berapa siswa sudah mengerjakan, rata-rata, dan yang belum lulus."""
     best = best_scores([a for a in attempts if a["student_id"] in set(student_ids)])

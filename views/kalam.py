@@ -6,7 +6,11 @@ import streamlit as st
 
 from lughaverse import gamification as g
 from lughaverse import kalam_ai, ui
-from lughaverse.panduan_petualangan import tampilkan_contoh_kalam
+from lughaverse.panduan_petualangan import (
+    ada_contoh_kalam,
+    tampilkan_contoh_kalam,
+    tampilkan_contoh_satu_kalimat,
+)
 from lughaverse.auth import current_profile
 from lughaverse.db import service_client, user_client
 from views.world import next_action_button
@@ -143,13 +147,13 @@ def _show_history(question: dict, activity: dict, world_id: int, profile: dict) 
                         for k in rs.get("koreksi", []):
                             with st.container(border=True):
                                 st.markdown(ui.badge("Ucapanmu", "locked"), unsafe_allow_html=True)
-                                ui.arabic(k["salah"], size="1.3rem")
+                                ui.arabic(kalam_ai.pulihkan_tanwin(k["salah"]), size="1.3rem")
                                 st.markdown(ui.badge("Seharusnya", "success"), unsafe_allow_html=True)
                                 ui.arabic(k["benar"], size="1.3rem")
                                 st.caption(k["penjelasan"])
                 with st.expander("Transkrip (hasil suara → teks)"):
                     st.caption("Transkrip dibuat otomatis tanpa harakat. Harakat tidak ikut dinilai.")
-                    ui.arabic(r.get("transcript") or "", size="1.3rem")
+                    ui.arabic(kalam_ai.pulihkan_tanwin(r.get("transcript") or ""), size="1.3rem")
             else:
                 if r["status"] == "gagal" and r.get("error_message"):
                     st.warning(r["error_message"])
@@ -164,6 +168,10 @@ def _show_history(question: dict, activity: dict, world_id: int, profile: dict) 
                     st.rerun()
 
 
+TAHAP_FINAL = 4
+_JUMLAH_LATIHAN = {1: 1, 2: 3, 3: 6}
+
+
 def render(activity: dict, world_id: int) -> None:
     profile = current_profile()
     flash = st.session_state.pop("kalam_flash", None)
@@ -174,26 +182,48 @@ def render(activity: dict, world_id: int) -> None:
         st.info("Penilaian AI belum aktif. Kamu tetap bisa merekam; rekaman akan dinilai "
                 "setelah admin mengaktifkannya.")
 
+    sudah_dinilai = _previous_best(profile["id"], activity["id"]) is not None
+    tahap_key = f"kalam_tahap_{activity['id']}"
+    ada_contoh = ada_contoh_kalam(activity["id"])
+    # Tahap 1-3 (1, 3, 6 kalimat) hanya latihan tanpa rekaman; rekaman dan nilai ada di tahap 4 (final).
+    tahap = TAHAP_FINAL if (not ada_contoh) else st.session_state.get(tahap_key, TAHAP_FINAL if sudah_dinilai else 1)
+
     for q in activity["soal"]:
         if q["tipe"] != "rekam_suara":
             continue
         with st.container(border=True):
             ui.arabic(q.get("perintah", ""), size="1.6rem")
             st.write(q.get("perintah_id", ""))
-            if q.get("kosakata_target"):
-                st.markdown("Kosakata yang bisa dipakai: "
-                            + " · ".join(ui.arabic_inline(k, "1.2rem") for k in q["kosakata_target"]),
-                            unsafe_allow_html=True)
-            st.caption(f"Rekam maksimal {kalam_ai.MAX_SECONDS // 60} menit. Bicaralah dengan jelas "
-                       "di tempat yang tenang. Nilai dari AI adalah nilai final.")
-            tampilkan_contoh_kalam(st, ui, activity["id"])
-            recording = st.audio_input("Tekan mikrofon untuk mulai merekam",
-                                       key=f"rec_{activity['id']}_{q['id']}")
-            if recording is not None and st.button("Kirim rekaman", type="primary",
-                                                   key=f"send_{q['id']}"):
-                _submit_recording(recording, q, activity, world_id, profile)
+            if tahap < TAHAP_FINAL:
+                jumlah = _JUMLAH_LATIHAN[tahap]
+                kata = "satu" if jumlah == 1 else str(jumlah)
+                st.caption(f"Langkah {tahap} dari {TAHAP_FINAL} — Latihan: ucapkan {kata} kalimat dulu (belum direkam).")
+                tampilkan_contoh_satu_kalimat(st, ui, activity["id"], jumlah=jumlah)
+                label = (f"Lanjut ke {_JUMLAH_LATIHAN[tahap + 1]} kalimat" if tahap + 1 < TAHAP_FINAL
+                         else "Lanjut ke sesi final (rekam)")
+                if st.button(label, type="primary", key=f"lanjut_{activity['id']}_{q['id']}_{tahap}"):
+                    st.session_state[tahap_key] = tahap + 1
+                    st.rerun()
+            else:
+                if ada_contoh:
+                    st.caption(f"Langkah {TAHAP_FINAL} dari {TAHAP_FINAL} — Sesi final: ucapkan 6 kalimat yang sudah kamu latih, lalu rekam.")
+                if q.get("kosakata_target"):
+                    st.markdown("Kosakata yang bisa dipakai: "
+                                + " · ".join(ui.arabic_inline(k, "1.2rem") for k in q["kosakata_target"]),
+                                unsafe_allow_html=True)
+                st.caption(f"Rekam maksimal {kalam_ai.MAX_SECONDS // 60} menit. Bicaralah dengan jelas "
+                           "di tempat yang tenang. Nilai dari AI adalah nilai final.")
+                tampilkan_contoh_kalam(st, ui, activity["id"])
+                recording = st.audio_input("Tekan mikrofon untuk mulai merekam",
+                                           key=f"rec_{activity['id']}_{q['id']}")
+                if ada_contoh and st.button("Ulangi dari satu kalimat", key=f"ulang_{activity['id']}_{q['id']}"):
+                    st.session_state[tahap_key] = 1
+                    st.rerun()
+                if recording is not None and st.button("Kirim rekaman", type="primary",
+                                                       key=f"send_{q['id']}"):
+                    _submit_recording(recording, q, activity, world_id, profile)
 
         _show_history(q, activity, world_id, profile)
 
-    if _previous_best(profile["id"], activity["id"]) is not None:   # sudah ada rekaman yang dinilai
+    if sudah_dinilai:   # sudah ada rekaman yang dinilai
         next_action_button(world_id, activity["id"], profile["id"], key="next_after_kalam")

@@ -402,3 +402,17 @@ def test_mendengar_round():
     assert not at.exception
     rpc = _last_rpc(at)
     assert rpc["p_title"].startswith("Mendengar") and rpc["p_xp"] == len(state["items"]) * 5
+
+
+def test_teacher_dashboard_rekap_world_terpilih():
+    at = _app("dashboard").run()
+    pilih = next(m for m in at.multiselect if m.label == "World yang direkap")
+    semua = list(pilih.value)
+    assert len(semua) >= 2                                        # default: semua World
+    pilih.set_value(semua[:1]).run()
+    assert not at.exception
+    kolom = list(at.dataframe[0].value.columns)
+    assert f"Nilai W{semua[0]:02d}" in kolom and f"Nilai W{semua[1]:02d}" not in kolom
+    assert "Rata-rata World" in kolom
+    at.multiselect[0].set_value([]).run()
+    assert not at.exception and any("minimal satu World" in i.value for i in at.info)
