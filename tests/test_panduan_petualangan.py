@@ -119,3 +119,11 @@ def test_tahap_satu_aman_untuk_tugas_tanpa_contoh():
     assert not st.events and not ui.events
     assert not ada_contoh_kalam("other-kalam-01")
     assert all(ada_contoh_kalam(i) for i in EXPECTED)
+
+
+def test_tahap_dua_menampilkan_tiga_kalimat_pertama():
+    for identitas, contoh in CONTOH_KALAM.items():
+        st, ui = FakeStreamlit(), FakeUi()
+        tampilkan_contoh_satu_kalimat(st, ui, identitas, jumlah=3)
+        assert ui.events == [(k, "1.35rem") for k in contoh.kalimat[:3]]
+        assert not any(e[0] == "button" for e in st.events)

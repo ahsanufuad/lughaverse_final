@@ -179,10 +179,10 @@ def render(activity: dict, world_id: int) -> None:
                 "setelah admin mengaktifkannya.")
 
     sudah_dinilai = _previous_best(profile["id"], activity["id"]) is not None
-    tahap_key = f"kalam_tahap_penuh_{activity['id']}"
-    # Tahap 1 (satu kalimat) hanya tampilan bertahap; rekaman dan nilai tetap di tahap 2.
-    tahap_penuh = (sudah_dinilai or st.session_state.get(tahap_key, False)
-                   or not ada_contoh_kalam(activity["id"]))
+    tahap_key = f"kalam_tahap_{activity['id']}"
+    ada_contoh = ada_contoh_kalam(activity["id"])
+    # Tahap 1 (1 kalimat) dan 2 (3 kalimat) hanya tampilan bertahap; rekaman dan nilai tetap di tahap 3.
+    tahap = 3 if (not ada_contoh) else st.session_state.get(tahap_key, 3 if sudah_dinilai else 1)
 
     for q in activity["soal"]:
         if q["tipe"] != "rekam_suara":
@@ -190,16 +190,16 @@ def render(activity: dict, world_id: int) -> None:
         with st.container(border=True):
             ui.arabic(q.get("perintah", ""), size="1.6rem")
             st.write(q.get("perintah_id", ""))
-            if not tahap_penuh:
-                st.caption("Langkah 1 dari 2 — Pemanasan: ucapkan satu kalimat dulu.")
-                tampilkan_contoh_satu_kalimat(st, ui, activity["id"])
-                if st.button("Lanjut ke percakapan penuh", type="primary",
-                             key=f"lanjut_{activity['id']}_{q['id']}"):
-                    st.session_state[tahap_key] = True
+            if tahap < 3:
+                st.caption(f"Langkah {tahap} dari 3 — Pemanasan: ucapkan {'satu' if tahap == 1 else 'tiga'} kalimat dulu.")
+                tampilkan_contoh_satu_kalimat(st, ui, activity["id"], jumlah=1 if tahap == 1 else 3)
+                label = "Lanjut ke 3 kalimat" if tahap == 1 else "Lanjut ke percakapan penuh (6 kalimat)"
+                if st.button(label, type="primary", key=f"lanjut_{activity['id']}_{q['id']}_{tahap}"):
+                    st.session_state[tahap_key] = tahap + 1
                     st.rerun()
             else:
-                if ada_contoh_kalam(activity["id"]):
-                    st.caption("Langkah 2 dari 2 — Percakapan penuh (6 kalimat).")
+                if ada_contoh:
+                    st.caption("Langkah 3 dari 3 — Percakapan penuh (6 kalimat).")
                 if q.get("kosakata_target"):
                     st.markdown("Kosakata yang bisa dipakai: "
                                 + " · ".join(ui.arabic_inline(k, "1.2rem") for k in q["kosakata_target"]),
@@ -209,6 +209,9 @@ def render(activity: dict, world_id: int) -> None:
                 tampilkan_contoh_kalam(st, ui, activity["id"])
                 recording = st.audio_input("Tekan mikrofon untuk mulai merekam",
                                            key=f"rec_{activity['id']}_{q['id']}")
+                if ada_contoh and st.button("Ulangi dari satu kalimat", key=f"ulang_{activity['id']}_{q['id']}"):
+                    st.session_state[tahap_key] = 1
+                    st.rerun()
                 if recording is not None and st.button("Kirim rekaman", type="primary",
                                                        key=f"send_{q['id']}"):
                     _submit_recording(recording, q, activity, world_id, profile)
