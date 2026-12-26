@@ -179,17 +179,25 @@ def test_writing_only_corrections_are_dropped():
 
 def test_tanwin_yang_ditulis_nun_dipulihkan():
     from lughaverse import kalam_ai
-    q = {"kosakata_target": ["مُدَرِّسٌ", "فِي فَصْلِي", "كِتَابًا"]}
-    assert kalam_ai.bersihkan_transkrip("هَذَا مُدَرِّسُنْ", q) == "هذا مدرس"
-    assert kalam_ai.bersihkan_transkrip("أَقْرَأُ كِتَابَانْ", q) == "اقرا كتابا"
+    assert kalam_ai.bersihkan_transkrip("أَبِي مُدَرِّسُنْ") == "ابي مدرس"   # kasus nyata dari uji
+    assert kalam_ai.bersihkan_transkrip("هَذَا كِتَابِنْ جَمِيلٌ") == "هذا كتاب جميل"
+    assert kalam_ai.bersihkan_transkrip("مُدَرِّسُن.") == "مدرس"
 
 
 def test_nun_asli_tidak_dibuang():
     from lughaverse import kalam_ai
-    q = {"kosakata_target": ["مُدَرِّسٌ", "مِنْ"]}
-    assert kalam_ai.bersihkan_transkrip("أَنَا مِنْ كُودُوسْ", q) == "انا من كودوس"
-    assert kalam_ai.bersihkan_transkrip("عَنْ مُدَرِّسٍ", q) == "عن مدرس"
-    assert kalam_ai.bersihkan_transkrip("مدرسن", None) == "مدرسن"   # tanpa target, tidak ditebak
+    assert kalam_ai.bersihkan_transkrip("أَنَا مِنْ كُودُوسْ") == "انا من كودوس"
+    assert kalam_ai.bersihkan_transkrip("عَنْ إِنْ أَنْ لَنْ") == "عن ان ان لن"
+    assert kalam_ai.bersihkan_transkrip("هُمْ مُدَرِّسُونْ") == "هم مدرسون"   # jamak: huruf و sebelum nun
+    assert kalam_ai.bersihkan_transkrip("مدرسن") == "مدرسن"   # tanpa harakat tidak ditebak
+
+
+def test_koreksi_beda_tanwin_dibuang():
+    from lughaverse import kalam_ai
+    ks = [{"salah": "أَبِي مُدَرِّسُنْ", "benar": "أَبِي مُدَرِّسٌ", "penjelasan": "bentuk nominal"},
+          {"salah": "أنا يدرس", "benar": "أنا أدرس", "penjelasan": "fi'il"}]
+    hasil = kalam_ai.meaningful_corrections(ks)
+    assert [k["salah"] for k in hasil] == ["أنا يدرس"]
 
 
 def test_petunjuk_whisper_tanpa_harakat():

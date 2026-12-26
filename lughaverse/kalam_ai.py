@@ -6,6 +6,7 @@ dan bisa dinilai nanti (lihat docs/rancangan-teknis.md bagian 6).
 
 import io
 import json
+import re
 import shutil
 import subprocess
 import wave
@@ -115,6 +116,8 @@ Kamu menerima TRANSKRIP otomatis dari rekaman suara siswa, bukan suaranya langsu
 menulis teks Arab TANPA HARAKAT (gundul), walaupun siswa mengucapkannya dengan benar. Karena itu:
 - JANGAN PERNAH menilai harakat, tanwin, syakal, atau akhiran i'rab (ḍammah/fatḥah/kasrah). Ketiadaan atau
   perbedaan harakat di transkrip BUKAN kesalahan siswa dan tidak boleh mengurangi skor aspek mana pun.
+- Mesin transkripsi kadang menulis tanwin sebagai huruf nun di akhir kata (mis. مدرسن untuk مدرسٌ). Itu bukan
+  kata yang berbeda dan bukan kesalahan siswa; anggap kata itu tanpa nun.
 - Nilai tarākīb hanya dari hal yang terlihat dari huruf: pilihan kata, urutan kata, kecocokan
   mudzakkar/muannats (mis. ة), dhamir, bentuk fi'il, dan kata depan.
 - Jangan menilai pelafalan, makhraj, atau tajwid.
@@ -188,19 +191,21 @@ def _stt_hint(question: dict | None) -> str:
     return strip_harakat("، ".join(words))[:400]
 
 
-def bersihkan_transkrip(text: str, question: dict | None = None) -> str:
-    """Menghapus harakat dari transkrip, dan memulihkan tanwin yang ditulis Whisper sebagai nun.
+_TANWIN_NUN = re.compile(r"[\u064B-\u0650]\u0646\u0652?$")   # harakat + nun (+ sukun) di akhir kata
+_MIN_HURUF_TANWIN = 4   # kata pendek seperti مِنْ، عَنْ، إِنْ، أَنْ، لَنْ dianggap partikel asli
 
-    Nun akhir dibuang hanya jika kata tanpa nun itu ada di kosakata target dan kata aslinya
-    bukan kosakata target; kata seperti مِنْ atau عَنْ tidak tersentuh."""
-    target = {w for phrase in (question or {}).get("kosakata_target", [])
-              for w in normalize(phrase).split()}
+
+def bersihkan_transkrip(text: str, question: dict | None = None) -> str:
+    """Membuang harakat dari transkrip dan memulihkan tanwin yang ditulis Whisper sebagai nun.
+
+    Pola: harakat lalu nun (+ sukun) di akhir kata, mis. مُدَرِّسُنْ → مدرس. Kata pendek
+    (partikel مِنْ عَنْ إِنْ أَنْ لَنْ) tidak diubah. `question` dipertahankan agar pemanggil lama tetap jalan."""
     hasil = []
     for word in text.split():
         base = normalize(word)
         if not base:
             continue
-        if base.endswith("ن") and base not in target and base[:-1] in target:
+        if _TANWIN_NUN.search(word.strip(".,،؟!?:؛")) and len(base) > _MIN_HURUF_TANWIN:
             base = base[:-1]
         hasil.append(base)
     return " ".join(hasil)
@@ -270,13 +275,18 @@ def _result(transcript: str, data: dict, rubric: dict) -> KalamResult:
 _WRITING_WORDS = ("harakat", "syakal", "hamzah", "ejaan", "penulisan", "ditulis", "imla")
 
 
+def _tanpa_nun_akhir(text: str) -> str:
+    return " ".join(w[:-1] if len(w) > _MIN_HURUF_TANWIN and w.endswith("ن") else w
+                    for w in normalize(text).split())
+
+
 def meaningful_corrections(corrections: list[dict]) -> list[dict]:
     """Membuang koreksi yang hanya soal tulisan (harakat, hamzah, ejaan): transkrip Whisper memang
     tanpa harakat, jadi itu bukan kesalahan siswa. Paling banyak 3 koreksi."""
     keep = []
     for k in corrections:
-        if normalize(k.get("salah", "")) == normalize(k.get("benar", "")):
-            continue
+        if _tanpa_nun_akhir(k.get("salah", "")) == _tanpa_nun_akhir(k.get("benar", "")):
+            continue   # sama persis, atau hanya beda tanwin/nun akhir (artefak mesin)
         if any(w in k.get("penjelasan", "").lower() for w in _WRITING_WORDS):
             continue
         keep.append(k)

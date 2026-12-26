@@ -10,6 +10,7 @@ from lughaverse import reports, ui
 from lughaverse.auth import current_profile
 from lughaverse.content import all_activities, load_worlds
 from lughaverse.db import user_client
+from lughaverse.arabic import strip_harakat
 
 STATUS_KALAM = {"diproses": "Menunggu penilaian", "dinilai": "Dinilai", "gagal": "Gagal dinilai"}
 
@@ -88,7 +89,7 @@ def _student_detail(student: dict, attempts: list[dict], class_id: int) -> None:
                 skor = (r.get("rubric_scores") or {}).get("skor", {})
                 st.write(" · ".join(f"{k}: {v}/4" for k, v in skor.items()))
                 st.info(r["feedback"])
-                ui.arabic(r.get("transcript") or "", size="1.25rem")
+                ui.arabic(strip_harakat(r.get("transcript") or ""), size="1.25rem")
 
     ui.section("Jurnal terakhir", "journal")
     log = (user_client().table("activity_log").select("title, xp_delta, created_at")
