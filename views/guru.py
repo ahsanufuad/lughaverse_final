@@ -9,7 +9,8 @@ from lughaverse import gamification as g
 from lughaverse import kalam_ai, reports, ui
 from lughaverse.auth import current_profile
 from lughaverse.content import all_activities, load_worlds
-from lughaverse.db import user_client
+from lughaverse.auth import MIN_PASSWORD
+from lughaverse.db import service_client, user_client
 
 STATUS_KALAM = {"diproses": "Menunggu penilaian", "dinilai": "Dinilai", "gagal": "Gagal dinilai"}
 
@@ -43,6 +44,25 @@ def _load_class(class_id: int) -> tuple[list[dict], list[dict]]:
                 .select("student_id, activity_id, world_id, maharah, score, completed_at")
                 .in_("student_id", ids).execute().data)
     return students, attempts
+
+
+def reset_sandi_siswa(guru: dict | None, class_id: int, student_id: str, password: str) -> str | None:
+    """Guru mengganti kata sandi siswa di KELASNYA SENDIRI. Mengembalikan pesan error, atau None bila berhasil."""
+    if not guru or guru.get("role") != "guru":
+        return "Fitur ini hanya untuk guru."
+    if len(password) < MIN_PASSWORD:
+        return f"Kata sandi minimal {MIN_PASSWORD} karakter."
+    kelas = (user_client().table("classes").select("id").eq("id", class_id)
+             .eq("teacher_id", guru["id"]).execute().data)
+    anggota = (user_client().table("class_members").select("student_id").eq("class_id", class_id)
+               .eq("student_id", student_id).execute().data)
+    if not kelas or not anggota:
+        return "Siswa ini bukan anggota kelas Anda."
+    target = (service_client().table("profiles").select("role").eq("id", student_id).execute().data)
+    if not target or target[0].get("role") != "siswa":
+        return "Hanya kata sandi akun siswa yang bisa diatur dari sini."
+    service_client().auth.admin.update_user_by_id(student_id, {"password": password})
+    return None
 
 
 def _student_detail(student: dict, attempts: list[dict], class_id: int) -> None:
@@ -99,6 +119,18 @@ def _student_detail(student: dict, attempts: list[dict], class_id: int) -> None:
     if not log:
         st.caption("Belum ada aktivitas.")
 
+    with st.expander("Atur ulang kata sandi siswa"):
+        st.caption("Untuk siswa yang lupa kata sandi. Kata sandi baru langsung berlaku. Sampaikan secara "
+                   "langsung (jangan lewat grup) dan minta siswa menggantinya bila perlu.")
+        pw = st.text_input(f"Kata sandi baru (minimal {MIN_PASSWORD} karakter)", type="password",
+                           key=f"pw_siswa_{sid}")
+        if st.button("Ganti kata sandi", key=f"save_pw_siswa_{sid}"):
+            error = reset_sandi_siswa(current_profile(), class_id, sid, pw)
+            if error:
+                st.error(error)
+            else:
+                st.success(f"Kata sandi {student['full_name']} sudah diganti.")
+
     with st.expander("Keluarkan siswa dari kelas"):
         st.caption("Data belajar siswa tidak terhapus; siswa hanya tidak lagi tampil di kelas ini.")
         if st.button(f"Keluarkan {student['full_name']}", key=f"kick_{sid}"):
@@ -139,21 +171,33 @@ def dashboard() -> None:
     tab_siswa, tab_latihan, tab_detail = st.tabs([":material/group: Siswa", ":material/edit_note: Per latihan", ":material/person_search: Detail siswa"])
 
     with tab_siswa:
-        df = pd.DataFrame(rows).drop(columns=["id"])
-        st.dataframe(
-            df, hide_index=True, width="stretch",
-            column_config={
-                "Latihan selesai": st.column_config.ProgressColumn(
-                    "Latihan selesai", min_value=0, max_value=max(len(acts), 1), format="%d"),
-                "Rata-rata": st.column_config.NumberColumn(format="%.1f"),
-            },
-        )
-        st.caption(f"Nilai W01–W06 = rata-rata skor terbaik semua latihan wajib di World itu (belum dikerjakan = 0); "
-                   f"World berikutnya terbuka jika nilai World ≥ {g.WORLD_PASS_SCORE}. "
-                   f"Latihan selesai = latihan dengan skor terbaik ≥ {g.WORLD_PASS_SCORE}. "
-                   "XP dan level hanya untuk motivasi, bukan nilai akademik.")
-        st.download_button("Unduh rekap (CSV)", icon=":material/download:", data= df.to_csv(index=False).encode("utf-8-sig"),
-                           file_name=f"rekap_{names[class_id].split(' (')[0]}.csv", mime="text/csv")
+        semua_world = _world_ids()
+        dipilih = st.multiselect("World yang direkap", semua_world, default=semua_world,
+                                 format_func=lambda w: f"World {w}", key=f"rekap_world_{class_id}")
+        if not dipilih:
+            st.info("Pilih minimal satu World untuk melihat rekap.")
+        else:
+            acts_dipilih = [a for a in acts if a["world_id"] in set(dipilih)]
+            rows_dipilih = reports.rekap_world(students, attempts, acts, dipilih, today)
+            df = pd.DataFrame(rows_dipilih).drop(columns=["id"])
+            st.dataframe(
+                df, hide_index=True, width="stretch",
+                column_config={
+                    "Latihan selesai": st.column_config.ProgressColumn(
+                        "Latihan selesai", min_value=0, max_value=max(len(acts_dipilih), 1), format="%d"),
+                    "Rata-rata": st.column_config.NumberColumn(format="%.1f"),
+                    "Rata-rata World": st.column_config.NumberColumn(format="%.1f"),
+                },
+            )
+            st.caption(f"Nilai W.. = rata-rata skor terbaik semua latihan wajib di World itu (belum dikerjakan = 0); "
+                       f"World berikutnya terbuka jika nilai World ≥ {g.WORLD_PASS_SCORE}. "
+                       "Rata-rata, Latihan selesai, dan nilai per maharah hanya menghitung World yang dipilih. "
+                       f"Latihan selesai = latihan dengan skor terbaik ≥ {g.WORLD_PASS_SCORE}. "
+                       "XP dan level hanya untuk motivasi, bukan nilai akademik.")
+            label = "semua-world" if len(dipilih) == len(semua_world) else "world-" + "-".join(str(w) for w in dipilih)
+            st.download_button("Unduh rekap (CSV)", icon=":material/download:",
+                               data=df.to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"rekap_{names[class_id].split(' (')[0]}_{label}.csv", mime="text/csv")
 
     with tab_latihan:
         st.dataframe(pd.DataFrame(reports.activity_rows([s["id"] for s in students], attempts, acts)),
