@@ -168,6 +168,10 @@ def _show_history(question: dict, activity: dict, world_id: int, profile: dict) 
                     st.rerun()
 
 
+TAHAP_FINAL = 4
+_JUMLAH_LATIHAN = {1: 1, 2: 3, 3: 6}
+
+
 def render(activity: dict, world_id: int) -> None:
     profile = current_profile()
     flash = st.session_state.pop("kalam_flash", None)
@@ -181,8 +185,8 @@ def render(activity: dict, world_id: int) -> None:
     sudah_dinilai = _previous_best(profile["id"], activity["id"]) is not None
     tahap_key = f"kalam_tahap_{activity['id']}"
     ada_contoh = ada_contoh_kalam(activity["id"])
-    # Tahap 1 (1 kalimat) dan 2 (3 kalimat) hanya tampilan bertahap; rekaman dan nilai tetap di tahap 3.
-    tahap = 3 if (not ada_contoh) else st.session_state.get(tahap_key, 3 if sudah_dinilai else 1)
+    # Tahap 1-3 (1, 3, 6 kalimat) hanya latihan tanpa rekaman; rekaman dan nilai ada di tahap 4 (final).
+    tahap = TAHAP_FINAL if (not ada_contoh) else st.session_state.get(tahap_key, TAHAP_FINAL if sudah_dinilai else 1)
 
     for q in activity["soal"]:
         if q["tipe"] != "rekam_suara":
@@ -190,16 +194,19 @@ def render(activity: dict, world_id: int) -> None:
         with st.container(border=True):
             ui.arabic(q.get("perintah", ""), size="1.6rem")
             st.write(q.get("perintah_id", ""))
-            if tahap < 3:
-                st.caption(f"Langkah {tahap} dari 3 — Pemanasan: ucapkan {'satu' if tahap == 1 else 'tiga'} kalimat dulu.")
-                tampilkan_contoh_satu_kalimat(st, ui, activity["id"], jumlah=1 if tahap == 1 else 3)
-                label = "Lanjut ke 3 kalimat" if tahap == 1 else "Lanjut ke percakapan penuh (6 kalimat)"
+            if tahap < TAHAP_FINAL:
+                jumlah = _JUMLAH_LATIHAN[tahap]
+                kata = "satu" if jumlah == 1 else str(jumlah)
+                st.caption(f"Langkah {tahap} dari {TAHAP_FINAL} — Latihan: ucapkan {kata} kalimat dulu (belum direkam).")
+                tampilkan_contoh_satu_kalimat(st, ui, activity["id"], jumlah=jumlah)
+                label = (f"Lanjut ke {_JUMLAH_LATIHAN[tahap + 1]} kalimat" if tahap + 1 < TAHAP_FINAL
+                         else "Lanjut ke sesi final (rekam)")
                 if st.button(label, type="primary", key=f"lanjut_{activity['id']}_{q['id']}_{tahap}"):
                     st.session_state[tahap_key] = tahap + 1
                     st.rerun()
             else:
                 if ada_contoh:
-                    st.caption("Langkah 3 dari 3 — Percakapan penuh (6 kalimat).")
+                    st.caption(f"Langkah {TAHAP_FINAL} dari {TAHAP_FINAL} — Sesi final: ucapkan 6 kalimat yang sudah kamu latih, lalu rekam.")
                 if q.get("kosakata_target"):
                     st.markdown("Kosakata yang bisa dipakai: "
                                 + " · ".join(ui.arabic_inline(k, "1.2rem") for k in q["kosakata_target"]),
