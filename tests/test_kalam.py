@@ -116,7 +116,7 @@ def test_assess_full_flow(monkeypatch):
     assert [k["salah"] for k in result.corrections] == ["هو طالبة"]
     stt = fake.calls[0][1]
     assert stt["model"] == "whisper-large-v3" and stt["language"] == "ar"
-    assert "اِسْمِي" in stt["prompt"]                      # kosakata target membantu pengenalan kata
+    assert "اسمي" in stt["prompt"] and "ْ" not in stt["prompt"]                      # kosakata target membantu pengenalan kata
     chat = fake.calls[1][1]
     assert chat["model"] == "openai/gpt-oss-120b"
     assert chat["response_format"]["json_schema"]["strict"] is True
@@ -175,3 +175,24 @@ def test_writing_only_corrections_are_dropped():
         {"salah": "هو طالبة", "benar": "هِيَ طَالِبَةٌ", "penjelasan": "dhamir perempuan"},
     ])
     assert [k["salah"] for k in keep] == ["هو طالبة"]
+
+
+def test_tanwin_yang_ditulis_nun_dipulihkan():
+    from lughaverse import kalam_ai
+    q = {"kosakata_target": ["مُدَرِّسٌ", "فِي فَصْلِي", "كِتَابًا"]}
+    assert kalam_ai.bersihkan_transkrip("هَذَا مُدَرِّسُنْ", q) == "هذا مدرس"
+    assert kalam_ai.bersihkan_transkrip("أَقْرَأُ كِتَابَانْ", q) == "اقرا كتابا"
+
+
+def test_nun_asli_tidak_dibuang():
+    from lughaverse import kalam_ai
+    q = {"kosakata_target": ["مُدَرِّسٌ", "مِنْ"]}
+    assert kalam_ai.bersihkan_transkrip("أَنَا مِنْ كُودُوسْ", q) == "انا من كودوس"
+    assert kalam_ai.bersihkan_transkrip("عَنْ مُدَرِّسٍ", q) == "عن مدرس"
+    assert kalam_ai.bersihkan_transkrip("مدرسن", None) == "مدرسن"   # tanpa target, tidak ditebak
+
+
+def test_petunjuk_whisper_tanpa_harakat():
+    from lughaverse import kalam_ai
+    hint = kalam_ai._stt_hint({"kosakata_target": ["مُدَرِّسٌ", "فِي فَصْلِي"]})
+    assert hint == "مدرس، في فصلي"

@@ -14,7 +14,7 @@ from functools import lru_cache
 
 import yaml
 
-from lughaverse.arabic import normalize
+from lughaverse.arabic import normalize, strip_harakat
 from lughaverse.content import CONTENT_DIR
 from lughaverse.db import secret
 
@@ -180,9 +180,30 @@ def _friendly(exc: Exception) -> KalamError:
 
 
 def _stt_hint(question: dict | None) -> str:
-    """Petunjuk kosakata untuk Whisper agar kata-kata tema World lebih tepat dikenali."""
+    """Petunjuk kosakata untuk Whisper agar kata-kata tema World lebih tepat dikenali.
+
+    Dikirim TANPA harakat: Whisper meniru gaya petunjuknya, dan petunjuk berharakat membuatnya
+    menulis tanwin sebagai huruf nun (مُدَرِّسُنْ)."""
     words = (question or {}).get("kosakata_target", [])
-    return "، ".join(words)[:400]
+    return strip_harakat("، ".join(words))[:400]
+
+
+def bersihkan_transkrip(text: str, question: dict | None = None) -> str:
+    """Menghapus harakat dari transkrip, dan memulihkan tanwin yang ditulis Whisper sebagai nun.
+
+    Nun akhir dibuang hanya jika kata tanpa nun itu ada di kosakata target dan kata aslinya
+    bukan kosakata target; kata seperti مِنْ atau عَنْ tidak tersentuh."""
+    target = {w for phrase in (question or {}).get("kosakata_target", [])
+              for w in normalize(phrase).split()}
+    hasil = []
+    for word in text.split():
+        base = normalize(word)
+        if not base:
+            continue
+        if base.endswith("ن") and base not in target and base[:-1] in target:
+            base = base[:-1]
+        hasil.append(base)
+    return " ".join(hasil)
 
 
 def transcribe(audio: bytes, filename: str, question: dict | None = None) -> str:
@@ -194,7 +215,7 @@ def transcribe(audio: bytes, filename: str, question: dict | None = None) -> str
         )
     except Exception as exc:
         raise _friendly(exc) from exc
-    return (res.text or "").strip()
+    return bersihkan_transkrip((res.text or "").strip(), question)
 
 
 def grade(transcript: str, question: dict, rubric: dict | None = None) -> KalamResult:
