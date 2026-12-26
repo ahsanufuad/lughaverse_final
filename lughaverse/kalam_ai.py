@@ -6,6 +6,7 @@ dan bisa dinilai nanti (lihat docs/rancangan-teknis.md bagian 6).
 
 import io
 import json
+import re
 import shutil
 import subprocess
 import wave
@@ -115,6 +116,8 @@ Kamu menerima TRANSKRIP otomatis dari rekaman suara siswa, bukan suaranya langsu
 menulis teks Arab TANPA HARAKAT (gundul), walaupun siswa mengucapkannya dengan benar. Karena itu:
 - JANGAN PERNAH menilai harakat, tanwin, syakal, atau akhiran i'rab (ḍammah/fatḥah/kasrah). Ketiadaan atau
   perbedaan harakat di transkrip BUKAN kesalahan siswa dan tidak boleh mengurangi skor aspek mana pun.
+- Mesin transkripsi kadang menulis tanwin sebagai huruf nun di akhir kata (mis. مدرسن untuk مدرسٌ). Itu bukan
+  kata yang berbeda dan bukan kesalahan siswa; anggap kata itu tanpa nun.
 - Nilai tarākīb hanya dari hal yang terlihat dari huruf: pilihan kata, urutan kata, kecocokan
   mudzakkar/muannats (mis. ة), dhamir, bentuk fi'il, dan kata depan.
 - Jangan menilai pelafalan, makhraj, atau tajwid.
@@ -185,6 +188,27 @@ def _stt_hint(question: dict | None) -> str:
     return "، ".join(words)[:400]
 
 
+_TANWIN_NUN = re.compile(r"([\u064B-\u0650])\u0646\u0652?$")   # harakat + nun (+ sukun) di akhir kata
+_JADI_TANWIN = {"\u064E": "\u064B", "\u064F": "\u064C", "\u0650": "\u064D"}   # fatha, dhamma, kasra
+_TANDA_BACA = ".,،؟!?:؛"
+_MIN_HURUF_TANWIN = 4   # kata pendek seperti مِنْ، عَنْ، إِنْ، أَنْ، لَنْ dianggap partikel asli
+
+
+def pulihkan_tanwin(text: str) -> str:
+    """Mengganti nun di akhir kata (harakat + نْ) menjadi tanwin: مُدَرِّسُنْ → مُدَرِّسٌ.
+
+    Whisper kadang menulis tanwin sebagai huruf nun. Harakat lain dibiarkan. Kata pendek
+    (partikel مِنْ عَنْ إِنْ أَنْ لَنْ) dan jamak (مُدَرِّسُونْ) tidak berubah."""
+    hasil = []
+    for token in text.split():
+        inti = token.rstrip(_TANDA_BACA)
+        m = _TANWIN_NUN.search(inti)
+        if m and m.group(1) in _JADI_TANWIN and len(normalize(inti)) > _MIN_HURUF_TANWIN:
+            token = inti[:m.start()] + _JADI_TANWIN[m.group(1)] + token[len(inti):]
+        hasil.append(token)
+    return " ".join(hasil)
+
+
 def transcribe(audio: bytes, filename: str, question: dict | None = None) -> str:
     extra = {"prompt": hint} if (hint := _stt_hint(question)) else {}
     try:
@@ -194,7 +218,7 @@ def transcribe(audio: bytes, filename: str, question: dict | None = None) -> str
         )
     except Exception as exc:
         raise _friendly(exc) from exc
-    return (res.text or "").strip()
+    return pulihkan_tanwin((res.text or "").strip())
 
 
 def grade(transcript: str, question: dict, rubric: dict | None = None) -> KalamResult:
@@ -249,13 +273,18 @@ def _result(transcript: str, data: dict, rubric: dict) -> KalamResult:
 _WRITING_WORDS = ("harakat", "syakal", "hamzah", "ejaan", "penulisan", "ditulis", "imla")
 
 
+def _tanpa_nun_akhir(text: str) -> str:
+    return " ".join(w[:-1] if len(w) > _MIN_HURUF_TANWIN and w.endswith("ن") else w
+                    for w in normalize(text).split())
+
+
 def meaningful_corrections(corrections: list[dict]) -> list[dict]:
     """Membuang koreksi yang hanya soal tulisan (harakat, hamzah, ejaan): transkrip Whisper memang
     tanpa harakat, jadi itu bukan kesalahan siswa. Paling banyak 3 koreksi."""
     keep = []
     for k in corrections:
-        if normalize(k.get("salah", "")) == normalize(k.get("benar", "")):
-            continue
+        if _tanpa_nun_akhir(k.get("salah", "")) == _tanpa_nun_akhir(k.get("benar", "")):
+            continue   # sama persis, atau hanya beda tanwin/nun akhir (artefak mesin)
         if any(w in k.get("penjelasan", "").lower() for w in _WRITING_WORDS):
             continue
         keep.append(k)

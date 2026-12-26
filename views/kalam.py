@@ -147,13 +147,13 @@ def _show_history(question: dict, activity: dict, world_id: int, profile: dict) 
                         for k in rs.get("koreksi", []):
                             with st.container(border=True):
                                 st.markdown(ui.badge("Ucapanmu", "locked"), unsafe_allow_html=True)
-                                ui.arabic(k["salah"], size="1.3rem")
+                                ui.arabic(kalam_ai.pulihkan_tanwin(k["salah"]), size="1.3rem")
                                 st.markdown(ui.badge("Seharusnya", "success"), unsafe_allow_html=True)
                                 ui.arabic(k["benar"], size="1.3rem")
                                 st.caption(k["penjelasan"])
                 with st.expander("Transkrip (hasil suara → teks)"):
                     st.caption("Transkrip dibuat otomatis tanpa harakat. Harakat tidak ikut dinilai.")
-                    ui.arabic(r.get("transcript") or "", size="1.3rem")
+                    ui.arabic(kalam_ai.pulihkan_tanwin(r.get("transcript") or ""), size="1.3rem")
             else:
                 if r["status"] == "gagal" and r.get("error_message"):
                     st.warning(r["error_message"])
